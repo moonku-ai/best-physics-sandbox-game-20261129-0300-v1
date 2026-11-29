@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>RUNTUH! — Physics Sandbox</title>
+<style>
+  :root {
+    --panel: #1f2a33;
+    --panel-edge: #31424f;
+    --accent: #e8722a;
+    --text: #eef3f6;
+    --muted: #9fb2bf;
+    --good: #7ec850;
+    --warn: #f2b234;
+    --danger: #e84a3f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #16222e; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #topbar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border-bottom: 2px solid var(--panel-edge);
+    padding: 6px 12px; z-index: 10; flex: 0 0 auto; flex-wrap: wrap;
+  }
+  #topbar h1 { font-size: 20px; letter-spacing: 0.5px; white-space: nowrap; }
+  #topbar h1 b { color: var(--accent); }
+  #topbar h1 span { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .mode-btn {
+    background: #2a3947; color: var(--text); border: 1px solid var(--panel-edge);
+    border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  .mode-btn:hover { background: #35495a; }
+  .mode-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .spacer { flex: 1; }
+  .icon-btn {
+    background: #2a3947; color: var(--text); border: 1px solid var(--panel-edge);
+    border-radius: 8px; min-width: 36px; height: 32px; padding: 0 10px;
+    font-size: 14px; cursor: pointer;
+  }
+  .icon-btn:hover { background: #35495a; }
+  .icon-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #toolbar {
+    position: absolute; left: 10px; top: 10px; z-index: 5;
+    display: flex; flex-direction: column; gap: 6px;
+    background: rgba(31,42,51,0.92); border: 1px solid var(--panel-edge);
+    border-radius: 12px; padding: 8px; width: 132px;
+  }
+  #toolbar .tb-title { font-size: 11px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; padding: 0 4px 2px; }
+  .tool {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: transparent; color: var(--text); border: 1px solid transparent;
+    border-radius: 8px; padding: 6px 8px; font-size: 13px; cursor: pointer; text-align: left;
+  }
+  .tool:hover { background: #2a3947; }
+  .tool.active { background: var(--accent); color: #fff; font-weight: 700; }
+  .tool svg { flex: 0 0 auto; }
+  .tool .key { margin-left: auto; font-size: 10px; color: var(--muted); }
+  .tool.active .key { color: #ffe0c7; }
+  #challenge {
+    position: absolute; right: 10px; top: 10px; z-index: 5; width: 260px;
+    background: rgba(31,42,51,0.92); border: 1px solid var(--panel-edge);
+    border-radius: 12px; padding: 12px;
+  }
+  #challenge h2 { font-size: 15px; margin-bottom: 4px; }
+  #challenge p { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  #challenge .goal { color: var(--text); margin: 6px 0; }
+  #challenge .status { font-size: 13px; font-weight: 700; margin-top: 8px; }
+  #challenge .status.win { color: var(--good); }
+  #challenge .status.fail { color: var(--danger); }
+  #challenge .stars { font-size: 20px; letter-spacing: 3px; color: var(--warn); margin-top: 4px; }
+  #bottombar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border-top: 2px solid var(--panel-edge);
+    padding: 6px 12px; z-index: 10; flex: 0 0 auto;
+  }
+  #bottombar .grp { display: flex; align-items: center; gap: 6px; }
+  #bottombar .lbl { font-size: 12px; color: var(--muted); }
+  .pill-btn {
+    background: #2a3947; color: var(--text); border: 1px solid var(--panel-edge);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+  .pill-btn:hover { background: #35495a; }
+  .pill-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .pill-btn:disabled { opacity: 0.45; cursor: default; }
+  input[type="range"] { width: 110px; accent-color: var(--accent); }
+  #stats { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; gap: 14px; }
+  #stats b { color: var(--text); }
+  #toast {
+    position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    background: rgba(31,42,51,0.95); border: 1px solid var(--panel-edge);
+    color: var(--text); border-radius: 10px; padding: 10px 16px; font-size: 14px;
+    z-index: 20; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    max-width: 80%; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+  #modal {
+    position: absolute; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center; background: rgba(10,16,22,0.55);
+  }
+  #modal.show { display: flex; }
+  #modal .card {
+    background: var(--panel); border: 2px solid var(--panel-edge); border-radius: 16px;
+    padding: 24px 28px; max-width: 440px; text-align: center;
+  }
+  #modal .card h2 { font-size: 24px; margin-bottom: 8px; }
+  #modal .card p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-bottom: 6px; }
+  #modal .card .stars { font-size: 30px; color: var(--warn); letter-spacing: 4px; margin: 8px 0; }
+  #modal .card .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+  #help {
+    position: absolute; left: 152px; top: 10px; z-index: 5; max-width: 300px;
+    background: rgba(31,42,51,0.88); border: 1px solid var(--panel-edge);
+    border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.55; color: var(--muted);
+  }
+  #help b { color: var(--text); }
+  #help.hidden { display: none; }
+  @media (max-width: 760px) {
+    #toolbar { width: 108px; }
+    .tool { font-size: 12px; padding: 5px 6px; }
+    #challenge { width: 200px; }
+    #topbar h1 span { display: none; }
+    #help { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <h1>RUNTUH! <b>Physics Sandbox</b><span>build it · break it · fly it</span></h1>
+    <div class="spacer"></div>
+    <button class="mode-btn active" data-mode="sandbox">Sandbox</button>
+    <button class="mode-btn" data-mode="tower">Level 1</button>
+    <button class="mode-btn" data-mode="bridge">Level 2</button>
+    <button class="mode-btn" data-mode="flight">Level 3</button>
+    <button class="icon-btn" id="btn-help" title="How to play (?)">?</button>
+    <button class="icon-btn" id="btn-sound" title="Sound (M)">♪</button>
+    <button class="icon-btn" id="btn-pause" title="Pause (P)">⏸</button>
+  </header>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <nav id="toolbar" aria-label="Build tools"></nav>
+
+    <aside id="challenge">
+      <h2 id="ch-name">Sandbox Bebas</h2>
+      <p class="goal" id="ch-goal">Build anything. Towers, cars, bridges, dominoes — then smash them.</p>
+      <p id="ch-hint">Drag parts from the toolbar onto the scene. Grab bodies with the Move tool. Space fires thrusters.</p>
+      <div class="status" id="ch-status"></div>
+      <div class="stars" id="ch-stars"></div>
+    </aside>
+
+    <div id="help">
+      <b>How to play</b><br>
+      · <b>Move</b> — drag bodies, fling them.<br>
+      · <b>Wood / Steel / Glass</b> — drag on the scene to place a beam.<br>
+      · <b>Ball / Wheel</b> — click to drop one.<br>
+      · <b>Rope</b> — click two points to tie them.<br>
+      · <b>Rocket</b> — click a body to bolt a thruster on it.<br>
+      · <b>Bomb</b> — click to detonate.<br>
+      · <b>Space</b> — fire thrusters · <b>1–0</b> — pick a tool · <b>C</b> — clear · <b>R</b> — reset scene
+    </div>
+
+    <div id="toast"></div>
+    <div id="modal"><div class="card" id="modal-card"></div></div>
+  </div>
+
+  <footer id="bottombar">
+    <div class="grp">
+      <span class="lbl">Presets:</span>
+      <button class="pill-btn" data-preset="tower">Tower</button>
+      <button class="pill-btn" data-preset="bridge">Bridge</button>
+      <button class="pill-btn" data-preset="car">Car</button>
+      <button class="pill-btn" data-preset="dominoes">Dominoes</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Gravity</span>
+      <input type="range" id="rng-gravity" min="0" max="2600" step="50" value="1400">
+      <span class="lbl">Wind</span>
+      <input type="range" id="rng-wind" min="-400" max="400" step="20" value="0">
+    </div>
+    <div class="grp">
+      <button class="pill-btn primary" id="btn-test-car" disabled>▶ Test Car</button>
+      <button class="pill-btn" id="btn-undo">Undo</button>
+      <button class="pill-btn" id="btn-clear">Clear</button>
+    </div>
+    <div id="stats">
+      <span>Parts <b id="st-parts">0</b></span>
+      <span>Score <b id="st-score">0</b></span>
+      <span>FPS <b id="st-fps">60</b></span>
+    </div>
+  </footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
